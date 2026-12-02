@@ -47,6 +47,7 @@ class EditDisp:
     def set_sub(self, disp_task: tc.Task, root: tk.Frame, upper_tid: int, u_tasks: list[tc.Task]):
         """append disp task to upper task subs, set upper task id to parent of disp task,
         destroy frame"""
+        print("setting sub")
         new_subs.append(disp_task.t_id)
         u_tasks[u_tasks.index(disp_task)].t_parent = upper_tid
         
@@ -55,9 +56,9 @@ class EditDisp:
     def set_parent(self, disp_task: tc.Task, root: tk.Frame, u_tasks: list[tc.Task]):
         """set disp task to parent of upper task, append upper task id to disp subs,
         destroy frame"""
+        print("setting parent")
         global new_parent
         new_parent = disp_task.t_id
-        u_tasks[u_tasks.index(tc.get_task_by_id(u_tasks, disp_task.t_id))].t_subs.append(disp_task.t_id)
         root.destroy()
 
 class SubDisp:
@@ -89,6 +90,11 @@ class SubDisp:
 
 class TaskEdit:
     """TaskEdit contains info regarding:
+    - functions:
+        - input validation
+        - display list of potential parents
+        - display list of potential subtasks
+        - add parent
     - Parent Frame (input)
     - Daily todo (input)
     - Full Task List (input)
@@ -225,7 +231,7 @@ class TaskEdit:
         self.priority_frame.pack()
 
     def sub_edit(self, root: tk.Frame, u_tasks: list[tc.Task]):
-        """Create a new Taskedit, grid next to this one. Set values to default, but don't show the
+        """Create a new Taskedit grid next to this one. Set values to default, but don't show the
         change parent button."""
         #create sub taskedit
         new_te = TaskEdit(root, self.grid_to_col + 2, u_tasks)
@@ -260,8 +266,13 @@ class TaskEdit:
         self.priority_frame.pack()
 
         #Write parent and subs
+        global new_subs
+        global new_parent
         self.subs += new_subs
         self.t_parent = new_parent
+        new_subs = []
+        new_parent = None
+        print(f"Parent: {self.t_parent}. subs: {self.subs}.")
 
         if self.t_parent is not None:
             ptask = tc.get_task_by_id(u_tasks, self.t_parent)
@@ -281,7 +292,8 @@ class TaskEdit:
         self.task_list_f = tk.Frame(root)
         for check_task in u_tasks:
             if not check_task.completed and check_task.t_id != self.task_id and check_task.t_id not in self.subs:
-                new_edisp = EditDisp(check_task, self.task_list_f,
+                new_edisp = EditDisp(check_task,
+                                     self.task_list_f,
                                      "set_parent",
                                      self.task_id,
                                      u_tasks)

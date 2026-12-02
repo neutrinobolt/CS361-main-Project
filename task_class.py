@@ -71,3 +71,21 @@ def taskify(in_list: list[dict])->list[Task]:
                         in_task["parent"])
         out_list.append(out_task)
     return out_list
+
+def dictify(in_list: list[Task])->list[dict]:
+    """Take input list of tasks and transfer to list of dicts"""
+    out_list: list[dict] = []
+    for task in in_list:
+        new_dict = {
+            "id": task.t_id,
+            "title": task.title,
+            "dday": task.due.day,
+            "dmonth": task.due.month,
+            "dyear": task.due.year,
+            "parent": task.t_parent,
+            "subtasks": task.t_subs,
+            "priority": task.priority,
+            "completed": task.completed
+        }
+        out_list.append(new_dict)
+    return out_list

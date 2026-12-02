@@ -4,7 +4,9 @@ import json
 from datetime import date as dt
 import tkinter as tk
 import task_class as tc
-from task_editor import TaskEdit, new_parent, new_subs
+from task_editor import *
+from task_progress import *
+import zmq
 
 edit_task: tc.Task = None
 class TaskDisp:
@@ -97,6 +99,9 @@ class Daylist:
                  user_check: str,
                  today: dt,
                  te_frame: tk.Frame,
+                 tp_frame: tk.Frame,
+                 fc_socket: zmq.SyncSocket,
+                 pt_socket: zmq.SyncSocket
                  ):
         """Using input arguments, create remaining data"""
         #Set input values
@@ -106,9 +111,13 @@ class Daylist:
         self.t_editor = None
         self.today = today
         self.task_data = {}
-        self.tasks = []
+        self.d_tasks: list[dict] = []
+        self.tasks: list[tc.Task] = []
         self.user_check = user_check
         self.te_frame = te_frame
+        self.tp_frame = tp_frame
+        self.fc_socket = fc_socket
+        self.pt_socket = pt_socket
 
         #get json string
         try:
@@ -122,7 +131,7 @@ class Daylist:
                                     "uname": "test", #change later
                                     "task_count": 0,
                                     "show_overdue": True,
-                                    "tasks": self.tasks
+                                    "tasks": []
                                 }
                             ]
             }
@@ -131,14 +140,26 @@ class Daylist:
         for check_user in self.task_data["users"]:
             if check_user["uname"] == user_check:
                 self.u_dict = check_user
-                tasks_dict = check_user["tasks"]
-                self.tasks = tc.taskify(tasks_dict)
+                self.d_tasks = check_user["tasks"]
+                self.tasks = tc.taskify(self.d_tasks)
+
+        # Initialize progress display
+        self.prog_disp = TaskProgress(self.tp_frame,
+                                      self.d_tasks,
+                                      self.fc_socket,
+                                      self.pt_socket)
+        self.prog_disp.refresh()
+        self.show_prog = False
 
         #derive remaining values
         #Header
         self.header = tk.Frame(self.root)
         self.h_title = tk.Label(self.header, text="To-Do Today")
         self.h_title.pack()
+        self.prog_togg = tk.Button(self.header,
+                                   text="Show Progress",
+                                   command=self.toggle_prog_disp)
+        self.prog_togg.pack()
         self.task_creator = tk.Button(self.header,
                                       text="Create New Task",
                                       command= self.task_create)
@@ -208,12 +229,30 @@ class Daylist:
                                   command= self.end_prgm)
         self.quit_btn.pack()
 
+        #Refresh Button
+        self.refresh_btn = tk.Button(self.root,
+                                     text="refresh",
+                                     command=self.update)
+        self.refresh_btn.pack()
+
+    def toggle_prog_disp(self):
+        """Toggle Progress Display between visible and hidden."""
+        self.show_prog = not self.show_prog
+        if not self.show_prog:
+            self.prog_disp.prog_window.pack_forget()
+            self.prog_togg.configure(text="Show Progress")
+        else:
+            self.prog_disp.prog_window.pack()
+            self.prog_togg.configure(text="Hide Progress")
+
+
     def task_edit(self):
         """Set main window to editor display, input newtask info to editor"""
         self.edit_btn.configure(command=self.show_etasks)
         self.edit_frame.pack_forget()
         self.edit_btn.pack_forget()
         self.quit_btn.pack_forget()
+        self.refresh_btn.pack_forget()
         if edit_task is None:
             #Close edit list, reopen main frames
 
@@ -222,6 +261,7 @@ class Daylist:
             self.td_frame.pack()
             self.edit_btn.pack()
             self.quit_btn.pack()
+            self.refresh_btn.pack()
         else:
             #Set main window to edit display
             self.save_btn.pack()
@@ -232,6 +272,7 @@ class Daylist:
             self.t_editor = TaskEdit(self.te_frame, 0, self.tasks)
 
             #Send edittask data to taskeditor
+            print(f"edit_task parent: {edit_task.t_parent}.")
             self.t_editor.title_var.set(edit_task.title)
             self.t_editor.day_var.set(edit_task.due.day)
             self.t_editor.month_var.set(edit_task.due.month)
@@ -263,6 +304,7 @@ class Daylist:
         self.od_frame.pack_forget()
         self.td_frame.pack_forget()
         self.edit_btn.pack_forget()
+        self.refresh_btn.pack_forget()
 
         #Destroy old task list
         for old_task in self.edit_tasks:
@@ -358,6 +400,8 @@ class Daylist:
                                     False,
                                     ptask_edit.t_parent
                                     )
+                if new_task.t_parent is not None:
+                    print(f"Parent's parent: {tc.get_task_by_id(self.tasks, new_task.t_parent).t_parent}.")
 
                 #Destroy editor frame if all sub editors are also hidden
                 all_subs_valid = True
@@ -378,11 +422,14 @@ class Daylist:
                         is_in_tasks = True
                 if not is_in_tasks:
                     self.tasks.append(new_task)
+                    print("added newly created task")
+
                 for sub_id in new_task.t_subs:
                     tc.get_task_by_id(self.tasks, sub_id).t_parent = new_task.t_id
                 self.u_dict["task_count"] = self.get_highest_id()
                 if new_task.t_parent is not None:
-                    self.tasks[self.tasks.index(tc.get_task_by_id(self.tasks, new_task.t_parent))].t_subs.append(new_task.t_id)
+                    tc.get_task_by_id(self.tasks, new_task.t_parent).t_subs.append(new_task.t_id)
+                    print(f"Parent's parent: {tc.get_task_by_id(self.tasks, new_task.t_parent).t_parent}.")
                 
             else:
                 ptask_edit.errors.configure(text=input_valid[1])
@@ -417,6 +464,8 @@ class Daylist:
         self.td_frame.pack()
         self.edit_btn.pack()
         self.quit_btn.pack()
+        self.refresh_btn.pack()
+        
             
 
     def task_create(self):
@@ -443,6 +492,7 @@ class Daylist:
             self.td_frame.pack_forget()
             self.edit_btn.pack_forget()
             self.quit_btn.pack_forget()
+            self.refresh_btn.pack_forget()
 
             self.save_btn.pack()
             self.task_delete_btn.pack()
@@ -483,6 +533,8 @@ class Daylist:
         self.td_frame.pack()
         self.edit_btn.pack()
         self.quit_btn.pack()
+        self.refresh_btn.pack()
+        self.refresh_btn.pack()
 
     def hide_overdue(self):
         """Unpack overdue list, set user show_overdue to false, change button"""
@@ -562,6 +614,10 @@ class Daylist:
         #update count
         self.td_title.configure(text=f"{len(self.td_tasks)} tasks due today.")
 
+        #Update Progress Display
+        self.d_tasks = tc.dictify(self.tasks)
+        self.prog_disp.u_tasks = self.d_tasks
+        self.prog_disp.refresh()
 
     def end_prgm(self):
         """Save changes to tasklist to json file, close all frames and windows."""
