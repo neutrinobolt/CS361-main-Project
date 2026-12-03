@@ -4,7 +4,7 @@ import tkinter as tk
 import task_class as tc
 
 new_parent:int = None
-new_subs:list[tc.Task] = []
+new_subs:list[int] = []
 class EditDisp:
     """EditDisp holds data for a frame containing a task title, and a button
     that adds that task to an output task.
@@ -268,16 +268,21 @@ class TaskEdit:
         #Write parent and subs
         global new_subs
         global new_parent
-        self.subs += new_subs
+        print(f"newsubs: {new_subs}")
+        for new_sub in new_subs:
+            if new_sub not in self.subs:
+                self.subs.append(new_sub)
         self.t_parent = new_parent
         new_subs = []
         new_parent = None
         print(f"Parent: {self.t_parent}. subs: {self.subs}.")
 
         if self.t_parent is not None:
+            print(f"tparent: {self.t_parent}") #debug
             ptask = tc.get_task_by_id(u_tasks, self.t_parent)
             if ptask is not None:
                 self.parent_label.configure(text=f"Parent: {ptask.title}")
+                print(f"ptask: {ptask.t_id}")
             else:
                 self.parent_label.configure(text="No Parent Selected.")
                 self.t_parent = None

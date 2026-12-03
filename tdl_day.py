@@ -101,12 +101,13 @@ class Daylist:
                  te_frame: tk.Frame,
                  tp_frame: tk.Frame,
                  fc_socket: zmq.SyncSocket,
-                 pt_socket: zmq.SyncSocket
+                 pt_socket: zmq.SyncSocket,
+                 df_socket: zmq.SyncSocket
                  ):
         """Using input arguments, create remaining data"""
         #Set input values
         self.window = window
-        self.root = root
+        self.disp_frame = tk.Frame(root)
         self.u_dict = {}
         self.t_editor = None
         self.today = today
@@ -114,10 +115,15 @@ class Daylist:
         self.d_tasks: list[dict] = []
         self.tasks: list[tc.Task] = []
         self.user_check = user_check
+
+        #Other Frames
         self.te_frame = te_frame
         self.tp_frame = tp_frame
+
+        #Sockets
         self.fc_socket = fc_socket
         self.pt_socket = pt_socket
+        self.df_socket = df_socket
 
         #get json string
         try:
@@ -153,9 +159,25 @@ class Daylist:
 
         #derive remaining values
         #Header
-        self.header = tk.Frame(self.root)
+        self.header = tk.Frame(self.disp_frame)
         self.h_title = tk.Label(self.header, text="To-Do Today")
         self.h_title.pack()
+
+        self.date_lbl = tk.Label(self.header)
+        ##Get Date Line for today
+        self.date_str = self.today.strftime("%m/%d/%Y")
+        self.df_socket.send_json({
+            "date": self.date_str,
+            "input_format": "%m/%d/%Y",
+            "output_format": "%A, %b %d, %Y"
+        })
+        self.date_str_response = self.df_socket.recv_json()
+        if self.date_str_response["success"]:
+            self.date_lbl.configure(text=self.date_str_response["output_date"])
+        else:
+            self.date_lbl.configure(text=self.date_str_response["error_msg"])
+        self.date_lbl.pack()
+
         self.prog_togg = tk.Button(self.header,
                                    text="Show Progress",
                                    command=self.toggle_prog_disp)
@@ -169,7 +191,7 @@ class Daylist:
 
         #Overdue Tasks
         self.od_tasks: list[tc.Task] = []
-        self.od_frame = tk.Frame(self.root)
+        self.od_frame = tk.Frame(self.disp_frame)
         self.od_head = tk.Frame(self.od_frame)
         self.od_title = tk.Label(self.od_head)
         self.od_title.grid(row=0, column=0)
@@ -190,7 +212,7 @@ class Daylist:
 
         #Today Tasks
         self.td_tasks: list[tc.Task] = []
-        self.td_frame = tk.Frame(self.root)
+        self.td_frame = tk.Frame(self.disp_frame)
 
         self.td_head = tk.Frame(self.td_frame)
         self.td_title = tk.Label(self.td_head)
@@ -202,35 +224,35 @@ class Daylist:
         self.td_frame.pack()
 
         #Save Button
-        self.save_btn = tk.Button(self.root,
+        self.save_btn = tk.Button(self.disp_frame,
                                   text="Save task",
                                   command= self.save_task)
 
         #Delete Button
-        self.task_delete_btn = tk.Button(self.root,
+        self.task_delete_btn = tk.Button(self.disp_frame,
                                             text="Exit Without Saving (Delete Task)",
                                             command=self.task_deleter)
 
         #Edit Tasks button
         self.edit_tasks: list[EtaskDisp] = []
-        self.edit_btn = tk.Button(self.root,
+        self.edit_btn = tk.Button(self.disp_frame,
                                   text="Edit a task",
                                   command=self.show_etasks)
         self.edit_btn.pack()
 
         #Edit List Frame
-        self.edit_frame = tk.Frame(self.root)
+        self.edit_frame = tk.Frame(self.disp_frame)
         self.edit_title = tk.Label(self.edit_frame, text="Select a task to edit, then click enter.\n If no task selected, return to main screen.")
         self.edit_title.pack()
 
         #Close Button
-        self.quit_btn = tk.Button(self.root,
+        self.quit_btn = tk.Button(self.disp_frame,
                                   text="Close Dewitt",
                                   command= self.end_prgm)
         self.quit_btn.pack()
 
         #Refresh Button
-        self.refresh_btn = tk.Button(self.root,
+        self.refresh_btn = tk.Button(self.disp_frame,
                                      text="refresh",
                                      command=self.update)
         self.refresh_btn.pack()
@@ -400,7 +422,7 @@ class Daylist:
                                     False,
                                     ptask_edit.t_parent
                                     )
-                if new_task.t_parent is not None:
+                if new_task.t_parent is not None: #debug
                     print(f"Parent's parent: {tc.get_task_by_id(self.tasks, new_task.t_parent).t_parent}.")
 
                 #Destroy editor frame if all sub editors are also hidden
