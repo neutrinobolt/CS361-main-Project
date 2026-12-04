@@ -63,6 +63,11 @@ def main():
 
     li = sp.Popen([sys.executable, "./Log-in-Microservice/auth_zmq_service.py"])
 
+    ## Invite Collaborators: Big Pool
+    ic_socket = context.socket(zmq.REQ)
+    ic_socket.connect("tcp://localhost:5959")
+
+    ic = sp.Popen([sys.executable, "./invite-collaborator/invite_collaborator.py"])
 
     # setup main window
     window = tk.Tk()
@@ -103,6 +108,11 @@ def main():
 
     ## Login
     li.kill()
+
+    ## Invite Collaborator
+    ic_socket.send_json(request)
+    ic_socket.close()
+    ic.wait()
 
 if __name__ == "__main__":
     main()
