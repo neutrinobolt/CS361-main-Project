@@ -134,7 +134,7 @@ class Daylist:
             self.task_data = {
                 "users": [
                                 {
-                                    "uname": "test", #change later
+                                    "uname": user_check, #change later
                                     "task_count": 0,
                                     "show_overdue": True,
                                     "tasks": []
@@ -143,11 +143,20 @@ class Daylist:
             }
 
         #Get user task data
+        self.new_user = True
         for check_user in self.task_data["users"]:
             if check_user["uname"] == user_check:
+                self.new_user = False
                 self.u_dict = check_user
                 self.d_tasks = check_user["tasks"]
                 self.tasks = tc.taskify(self.d_tasks)
+        if self.new_user:
+            self.u_dict = {
+                "uname": user_check,
+                "task_count": 0,
+                "show_overdue": True,
+                "tasks": []
+            }
 
         # Initialize progress display
         self.prog_disp = TaskProgress(self.tp_frame,
@@ -644,55 +653,32 @@ class Daylist:
     def end_prgm(self):
         """Save changes to tasklist to json file, close all frames and windows."""
 
-        #Update task list
-        self.od_tasks = []
-        for od_task_disp in self.od_disps:
-            self.od_tasks.append(od_task_disp.task)
+        # Make tasklist json compatible
+        self.d_tasks = tc.dictify(self.tasks)
 
-        self.td_tasks = []
-        for td_task_disp in self.td_disps:
-            self.td_tasks.append(td_task_disp.task)
+        #find highest task id
+        highest_id = 0
+        for task in self.tasks:
+            if task.t_id > highest_id:
+                highest_id = task.t_id
 
-        changed_tasks = self.od_tasks + self.td_tasks
-        for old_task in self.tasks:
-            for new_task in changed_tasks:
-                if new_task.t_id == old_task.t_id:
-                    old_task = new_task
+        # Stick tasklist in user dict
+        self.u_dict["task_count"] = highest_id
+        self.u_dict["tasks"] = self.d_tasks
 
-        # Pack current task list to json file
-        task_list_dict: list[dict] = []
-        for in_task in self.tasks:
-            task_dict = {
-                "id": in_task.t_id,
-                "title": in_task.title,
-                "dday": in_task.due.day,
-                "dmonth": in_task.due.month,
-                "dyear": in_task.due.year,
-                "parent": in_task.t_parent,
-                "subtasks": in_task.t_subs,
-                "priority": in_task.priority,
-                "completed": in_task.completed
-            }
-            task_list_dict.append(task_dict)
-        if len(task_list_dict) < self.u_dict["task_count"]:
-            new_count = self.u_dict["task_count"]
-        else:
-            new_count = len(task_list_dict)
-        self.task_data = {
-            "users": [
-                {
-                    "uname": self.u_dict["uname"], #change later
-                    "task_count": new_count,
-                    "show_overdue": self.u_dict["show_overdue"],
-                    "tasks": task_list_dict
-                }
-            ]
-        }
+        #Stick user dict in task data
+        new_user = True
+        for user in self.task_data["users"]:
+            if user["uname"] == self.u_dict["uname"]:
+                new_user = False
+                user = self.u_dict
+        if new_user:
+            self.task_data["users"].append(self.u_dict)
 
+        # Write task data to file
         json_tasks = json.dumps(self.task_data, indent=4)
-        #write to json file
         with open("./tasks.json", mode="w", encoding="utf-8") as outfile:
             outfile.write(json_tasks)
 
-        #Destroy all tk objects
+        # Kill window
         self.window.destroy()

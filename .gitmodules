@@ -4,3 +4,6 @@
 [submodule "Date-Fetch-Microservice"]
 	path = Date-Fetch-Microservice
 	url = https://github.com/bridgetkelleher123-oss/Date-Fetch-Microservice.git
+[submodule "Log-in-Microservice"]
+	path = Log-in-Microservice
+	url = https://github.com/bridgetkelleher123-oss/Log-in-Microservice.git

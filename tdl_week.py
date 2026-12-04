@@ -110,7 +110,7 @@ class WeekList:
             self.task_data = {
                 "users": [
                             {
-                                "uname": "test", #change later
+                                "uname": self.user_check,
                                 "task_count": 0,
                                 "show_overdue": True,
                                 "tasks": []
@@ -118,12 +118,23 @@ class WeekList:
                         ]
             }
 
-        ## Read Data
+        #Get user task data
+        self.new_user = True
         for check_user in self.task_data["users"]:
             if check_user["uname"] == user_check:
+                self.new_user = False
                 self.u_dict = check_user
                 self.d_tasks = check_user["tasks"]
                 self.tasks = tc.taskify(self.d_tasks)
+        if self.new_user:
+            self.u_dict = {
+                "uname": user_check,
+                "task_count": 0,
+                "show_overdue": True,
+                "tasks": []
+            }
+            self.d_tasks = []
+            self.tasks = []
 
         # Get Week list
 
@@ -543,7 +554,7 @@ class WeekList:
 
         if rem_task is not None:
             #Set parent and sub connections to none
-            if rem_task.t_id in tc.get_task_by_id(self.tasks, rem_task.t_parent).t_subs:
+            if tc.get_task_by_id(self.tasks, rem_task.t_parent) is not None:
                 tc.get_task_by_id(self.tasks, rem_task.t_parent).t_subs.remove(rem_task.t_id)
 
             for sub_id in rem_task.t_subs:
@@ -560,6 +571,16 @@ class WeekList:
 
         # Open Main Disp
         self.edit_frame.pack_forget()
+
+        self.update()
+        
+        self.title.pack()
+        self.d_range_lbl.pack()
+        self.prog_tog.pack()
+        self.create_task_btn.pack()
+        self.edit_task_btn.pack()
+        self.weeklist_frame.pack()
+        self.foot.pack()
         self.main_display.pack()
 
     def quit(self):
@@ -575,18 +596,19 @@ class WeekList:
                 highest_id = task.t_id
 
         # Stick tasklist in user dict
-        self.task_data = {
-            "users": [
-                {
-                    "uname": self.u_dict["uname"], #change later
-                    "task_count": highest_id,
-                    "show_overdue": self.u_dict["show_overdue"],
-                    "tasks": self.d_tasks
-                }
-            ]
-        }
+        self.u_dict["task_count"] = highest_id
+        self.u_dict["tasks"] = self.d_tasks
 
-        # Write to file
+        #Stick user dict in task data
+        new_user = True
+        for user in self.task_data["users"]:
+            if user["uname"] == self.u_dict["uname"]:
+                new_user = False
+                user = self.u_dict
+        if new_user:
+            self.task_data["users"].append(self.u_dict)
+
+        # Write task data to file
         json_tasks = json.dumps(self.task_data, indent=4)
         with open("./tasks.json", mode="w", encoding="utf-8") as outfile:
             outfile.write(json_tasks)
