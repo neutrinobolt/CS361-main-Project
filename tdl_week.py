@@ -387,7 +387,7 @@ class WeekList:
 
             
 
-            self.t_editor.update_ps(self.tasks)
+            self.t_editor.update_psc(self.tasks)
 
             #Pack editor frame
             self.t_editor.e_frame.grid(row=0, column=self.t_editor.grid_to_col)

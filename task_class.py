@@ -18,6 +18,7 @@ class Task:
                  tsubs: list[int],
                  priority:int,
                  completed:bool,
+                 collaborators: list[str],
                  tparent: int = None
                  ):
         self.t_id = t_id
@@ -27,6 +28,7 @@ class Task:
         self.t_subs = tsubs
         self.priority = priority
         self.completed = completed
+        self.collaborators = collaborators
 
 def get_overdue(task_list: list[Task],
                 today: dt) ->list[Task]:

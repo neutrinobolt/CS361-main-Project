@@ -31,7 +31,8 @@ class LoginDisplay:
                  wf_socket: zmq.SyncSocket,
                  df_socket: zmq.SyncSocket,
                  pt_socket: zmq.SyncSocket,
-                 fc_socket: zmq.SyncSocket):
+                 fc_socket: zmq.SyncSocket,
+                 ic_socket: zmq.SyncSocket):
         # Initial Variables
         self.window = window
         self.disp_frame = tk.Frame(window)
@@ -43,6 +44,7 @@ class LoginDisplay:
         self.df_socket = df_socket
         self.pt_socket = pt_socket
         self.fc_socket = fc_socket
+        self.ic_socket = ic_socket
 
         self.show_login = True
 
@@ -280,7 +282,8 @@ class LoginDisplay:
                                         self.t_progress,
                                         self.fc_socket,
                                         self.pt_socket,
-                                        self.df_socket)
+                                        self.df_socket,
+                                        self.ic_socket)
                 self.week_obj = tw.WeekList(self.window,
                                         self.p_main,
                                         uname_in,

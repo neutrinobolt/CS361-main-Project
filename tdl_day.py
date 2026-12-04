@@ -102,7 +102,8 @@ class Daylist:
                  tp_frame: tk.Frame,
                  fc_socket: zmq.SyncSocket,
                  pt_socket: zmq.SyncSocket,
-                 df_socket: zmq.SyncSocket
+                 df_socket: zmq.SyncSocket,
+                 ic_socket: zmq.SyncSocket
                  ):
         """Using input arguments, create remaining data"""
         #Set input values
@@ -124,6 +125,7 @@ class Daylist:
         self.fc_socket = fc_socket
         self.pt_socket = pt_socket
         self.df_socket = df_socket
+        self.ic_socket = ic_socket
 
         #get json string
         try:
@@ -300,7 +302,12 @@ class Daylist:
             self.quit_btn.pack()
 
             #Create new teditor
-            self.t_editor = TaskEdit(self.te_frame, 0, self.tasks)
+            self.t_editor = TaskEdit(self.te_frame,
+                                     0,
+                                     self.tasks,
+                                     self.task_data,
+                                     self.user_check,
+                                     edit_task.collaborators)
 
             #Send edittask data to taskeditor
             print(f"edit_task parent: {edit_task.t_parent}.")
@@ -312,15 +319,16 @@ class Daylist:
             self.t_editor.task_id = edit_task.t_id
             self.t_editor.t_parent = edit_task.t_parent
             self.t_editor.subs = edit_task.t_subs
-            global new_parent, new_subs
+            global new_parent, new_subs, new_collaborator
             new_subs = []
             new_parent = None
+            new_collaborator = None
             for sub_id in edit_task.t_subs:
                 in_sub = tc.get_task_by_id(self.tasks, sub_id)
                 if in_sub is None:
                     edit_task.t_subs.remove(in_sub)
-                    
-            self.t_editor.update_ps(self.tasks)
+
+            self.t_editor.update_psc(self.tasks)
 
             #Pack editor frame
             self.t_editor.e_frame.grid(row=0, column=self.t_editor.grid_to_col)
@@ -431,8 +439,6 @@ class Daylist:
                                     False,
                                     ptask_edit.t_parent
                                     )
-                if new_task.t_parent is not None: #debug
-                    print(f"Parent's parent: {tc.get_task_by_id(self.tasks, new_task.t_parent).t_parent}.")
 
                 #Destroy editor frame if all sub editors are also hidden
                 all_subs_valid = True
@@ -455,13 +461,35 @@ class Daylist:
                     self.tasks.append(new_task)
                     print("added newly created task")
 
+                # Send collab invites
+                self.d_tasks = tc.dictify(self.tasks)
+                for collaborator in new_task.collaborators:
+                    d_collab = None
+                    for d_user in self.d_tasks:
+                        if d_user["uname"] == collaborator:
+                            d_collab = d_user
+
+                    ic_req = {
+                        "user_list": self.task_data,
+                        "in_task": d_collab,
+                        "source_user": self.user_check,
+                        "dest_user": d_collab["uname"]
+                    }
+                    self.ic_socket.send_json(ic_req)
+                    ic_res = self.ic_socket.recv_json()
+
+                    self.d_tasks = ic_res["out_list"]
+                    self.tasks = tc.taskify(self.d_tasks)
+                    if not ic_res["success"]:
+                        print(ic_res["error_msg"])
+
                 for sub_id in new_task.t_subs:
                     tc.get_task_by_id(self.tasks, sub_id).t_parent = new_task.t_id
                 self.u_dict["task_count"] = self.get_highest_id()
                 if new_task.t_parent is not None:
                     tc.get_task_by_id(self.tasks, new_task.t_parent).t_subs.append(new_task.t_id)
                     print(f"Parent's parent: {tc.get_task_by_id(self.tasks, new_task.t_parent).t_parent}.")
-                
+
             else:
                 ptask_edit.errors.configure(text=input_valid[1])
                 ptask_edit.errors.pack()
@@ -496,14 +524,17 @@ class Daylist:
         self.edit_btn.pack()
         self.quit_btn.pack()
         self.refresh_btn.pack()
-        
-            
 
     def task_create(self):
         """Open Task Creator menu with date input reflecting current date,
         all other fields empty."""
 
-        self.t_editor = TaskEdit(self.te_frame, 0, self.tasks)
+        self.t_editor = TaskEdit(self.te_frame,
+                                 0,
+                                 self.tasks,
+                                 self.task_data,
+                                 self.user_check,
+                                 [])
 
         if self.t_editor is not None:
             #set fields

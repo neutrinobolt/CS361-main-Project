@@ -5,6 +5,7 @@ import task_class as tc
 
 new_parent:int = None
 new_subs:list[int] = []
+new_collaborator:str = None
 class EditDisp:
     """EditDisp holds data for a frame containing a task title, and a button
     that adds that task to an output task.
@@ -60,6 +61,50 @@ class EditDisp:
         global new_parent
         new_parent = disp_task.t_id
         root.destroy()
+
+class UserDisp:
+    """Contains:
+    - Button with username on it"""
+
+    def __init__(self,
+                 root: tk.Frame,
+                 uname: str):
+        self.root = root
+        self.uname = uname
+        self.set_user_btn = tk.Button(root,
+                                      text=uname,
+                                      command=self.set_user)
+
+    def set_user(self):
+        """Destroy root frame, set newuser to uname"""
+        self.root.destroy()
+        global new_collaborator
+        new_collaborator = self.uname
+
+class CollabDisp:
+    """Contains:
+    - Username
+    - Remove collaborator button"""
+    def __init__(self,
+                 root: tk.Frame,
+                 collaborators: list[str],
+                 uname: str):
+        self.disp_frame = tk.Frame(root)
+        self.uname = uname
+
+        self.uname_lbl = tk.Label(self.disp_frame,
+                                  text=self.uname)
+
+        self.rem_collab_btn = tk.Button(self.disp_frame,
+                                        text="remove",
+                                        command=lambda: self.remove_collab(collaborators))
+        self.rem_collab_btn.grid(row=0, column=1)
+
+    def remove_collab(self, collaborators: list[str]):
+        """Destroy this collabdisp, remove uname from collab list"""
+
+        self.disp_frame.destroy()
+        collaborators.remove(self.uname)
 
 class SubDisp:
     """SubDisp contains:
@@ -126,13 +171,20 @@ class TaskEdit:
     def __init__(self,
                  root: tk.Frame,
                  grid_to_col: int,
-                 u_tasks: list[tc.Task]):
+                 u_tasks: list[tc.Task],
+                 u_list: list[dict],
+                 user: str,
+                 collaborators: list[str]):
 
         self.grid_to_col = grid_to_col
         self.task_id:int = None
         self.out_task: tc.Task = None
         self.output_ready = False
         self.sub_editors: list[TaskEdit] = []
+        self.u_list = u_list
+        self.user = user
+        self.u_tasks = u_tasks
+        self.collaborators = collaborators
         #Setup frame
         self.e_frame = tk.Frame(root)
         #Header
@@ -187,7 +239,7 @@ class TaskEdit:
 
         #Return Button
         self.return_btn = tk.Button(self.e_frame, text="Return to Editor",
-                                    command=lambda:self.update_ps(u_tasks))
+                                    command=lambda:self.update_psc(u_tasks))
 
         #Parent Input
         self.parent_frame = tk.Frame(self.e_frame)
@@ -217,6 +269,22 @@ class TaskEdit:
         self.new_sub_btn = tk.Button(self.sub_frame, text="Create new subtask", command=lambda: self.sub_edit(root, u_tasks))
         self.new_sub_btn.pack()
 
+        #Collaborators
+        self.collab_frame = tk.Frame(self.e_frame)
+        self.collab_frame.pack()
+
+        self.collab_list: list[str] = []
+        self.clist_frame = tk.Frame(self.collab_frame)
+        self.clist_frame.pack()
+
+        self.add_collabs_btn = tk.Button(self.collab_frame,
+                                         text="Invite a collaborator",
+                                         command=self.show_users)
+        self.add_collabs_btn.pack()
+
+        # User List
+        self.user_list_frame = tk.Frame(root)
+
         #Priority Entry
         self.priority_frame = tk.Frame(self.e_frame)
         self.priority_title = tk.Label(self.priority_frame,
@@ -230,11 +298,35 @@ class TaskEdit:
         self.priority_entry.pack()
         self.priority_frame.pack()
 
+    def show_users(self):
+        """Show a list of all users that can be added as collaborators."""
+        # clear frame
+        self.collab_list = []
+        for child in self.collab_frame.winfo_children():
+            child.destroy()
+
+        # Find all users not self or already in collab list
+        for user in self.u_list:
+            if user != self.user and user not in self.collaborators:
+                self.collab_list.append(user["uname"])
+                new_udisp = UserDisp(self.collab_frame,
+                                     user["uname"])
+                new_udisp.set_user_btn.pack()
+
+        # Set Edit view
+        self.return_btn.pack()
+        self.user_list_frame.pack()
+
     def sub_edit(self, root: tk.Frame, u_tasks: list[tc.Task]):
         """Create a new Taskedit grid next to this one. Set values to default, but don't show the
         change parent button."""
         #create sub taskedit
-        new_te = TaskEdit(root, self.grid_to_col + 2, u_tasks)
+        new_te = TaskEdit(root,
+                          self.grid_to_col + 2,
+                          u_tasks,
+                          self.u_list,
+                          self.user,
+                          self.collaborators)
         new_te.day_var.set(self.day_var.get())
         new_te.month_var.set(self.month_var.get())
         new_te.year_var.set(self.year_var.get())
@@ -247,7 +339,7 @@ class TaskEdit:
         self.sub_editors.append(new_te)
         new_te.e_frame.grid(row=0, column=new_te.grid_to_col)
 
-    def update_ps(self, u_tasks: list[tc.Task]):
+    def update_psc(self, u_tasks: list[tc.Task]):
         """Reopen frame with new parent and sub values for current task id"""
 
         #Close any edisp frames still open
@@ -265,18 +357,26 @@ class TaskEdit:
         self.sub_frame.pack()
         self.priority_frame.pack()
 
-        #Write parent and subs
+        #Write parent, subs and collaborators
         global new_subs
         global new_parent
+        global new_collaborator
         print(f"newsubs: {new_subs}")
         for new_sub in new_subs:
             if new_sub not in self.subs:
                 self.subs.append(new_sub)
+
         self.t_parent = new_parent
+
+        if new_collaborator is not None:
+            self.collaborators.append(new_collaborator)
+            new_collaborator = None
+
         new_subs = []
         new_parent = None
-        print(f"Parent: {self.t_parent}. subs: {self.subs}.")
+        print(f"Parent: {self.t_parent}. subs: {self.subs}. collaborators: {self.collaborators}.")
 
+        # Update frames
         if self.t_parent is not None:
             print(f"tparent: {self.t_parent}") #debug
             ptask = tc.get_task_by_id(u_tasks, self.t_parent)
@@ -290,6 +390,18 @@ class TaskEdit:
             self.parent_label.configure(text="No Parent Selected.")
 
         self.show_subs(u_tasks)
+        self.show_collaborators()
+
+    def show_collaborators(self):
+        """Create list of collaborators and display."""
+        # Clear clist frame
+        for frame in self.clist_frame.winfo_children():
+            frame.destroy()
+
+        # Fill clist frame
+        for collaborator in self.collaborators:
+            new_cdisp = CollabDisp(self.clist_frame, self.collaborators, collaborator)
+            new_cdisp.disp_frame.pack()
 
     def show_p_list(self, u_tasks: list[tc.Task], root: tk.Frame):
         """Create a list of all incomplete tasks in editdisps.

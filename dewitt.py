@@ -80,7 +80,8 @@ def main():
                              wf_socket,
                              df_socket,
                              pt_socket,
-                             fc_socket)
+                             fc_socket,
+                             ic_socket)
     li_obj.disp_frame.grid(row=0, column=0)
 
     # Run Display
