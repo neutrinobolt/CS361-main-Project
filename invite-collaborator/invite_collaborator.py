@@ -24,7 +24,6 @@ failed output format: {
 """
 
 import zmq
-from pprint import pprint #debug
 
 # Setup socket on port 5959
 context = zmq.Context()
