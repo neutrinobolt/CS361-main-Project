@@ -246,8 +246,6 @@ class Daylist:
                 self.new_user = False
                 self.u_dict = check_user
                 self.d_tasks = check_user["tasks"]
-                print("dtasks on init:")
-                pprint(self.d_tasks) #debug
                 self.tasks = tc.taskify(self.d_tasks)
         if self.new_user:
             self.u_dict = {
@@ -436,12 +434,8 @@ class Daylist:
         # Update task data
         for check_user in self.task_data["users"]:
             if check_user["uname"] == self.user_check:
-                print("checkuser:")
-                pprint(check_user)
                 self.u_dict = check_user
                 self.d_tasks = check_user["tasks"]
-                print("dtasks:")
-                pprint(self.d_tasks)
                 self.tasks = tc.taskify(self.d_tasks)
 
         # Configure invites btn
@@ -452,10 +446,14 @@ class Daylist:
         self.quit_btn.pack_forget()
         for frame in self.header.winfo_children():
             frame.pack()
-        self.invites_btn.pack_forget()
         self.inv_disp_frame.pack_forget()
         if len(self.u_dict["invitations"]) == 0:
             self.invites_btn.pack_forget()
+
+        self.od_frame.pack()
+        self.td_frame.pack()
+        self.edit_btn.pack()
+        
         self.update()
         self.quit_btn.pack()
 
@@ -617,6 +615,7 @@ class Daylist:
                 for sub_te in ptask_edit.sub_editors:
                     self.save(sub_te)
                 ptask_edit.errors.pack_forget()
+                print(f"ptaskedit parent: {ptask_edit.t_parent}")
 
                 #Create new task from input
                 if ptask_edit.task_id is None:
@@ -629,10 +628,11 @@ class Daylist:
                                     ptask_edit.subs,
                                     int(in_priority),
                                     False,
+                                    ptask_edit.collaborators,
                                     ptask_edit.t_parent
                                     )
 
-                new_task.collaborators = ptask_edit.collaborators
+                print(f"newtask parent: {new_task.t_parent}")
                 #Destroy editor frame if all sub editors are also hidden
                 all_subs_valid = True
                 for sub_te in ptask_edit.sub_editors:
@@ -888,9 +888,6 @@ class Daylist:
         self.d_tasks = tc.dictify(self.tasks)
         self.prog_disp.u_tasks = self.d_tasks
         self.prog_disp.refresh()
-
-        self.od_frame.pack()
-        self.td_frame.pack()
 
     def end_prgm(self):
         """Save changes to tasklist to json file, close all frames and windows."""

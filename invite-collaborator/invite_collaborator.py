@@ -134,8 +134,6 @@ while stay_alive:
             for user in ic_req["user_list"]:
                 if user["uname"] == dest_user["uname"]:
                     user = dest_user
-                    print("User:")
-                    pprint(user) #debug
 
             
             ic_res["success"] = True

@@ -382,7 +382,8 @@ class TaskEdit:
             if new_sub not in self.subs:
                 self.subs.append(new_sub)
 
-        self.t_parent = new_parent
+        if self.t_parent is None:
+            self.t_parent = new_parent
 
         if new_collaborator is not None:
             self.collaborators.append(new_collaborator)
