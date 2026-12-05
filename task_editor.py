@@ -77,7 +77,9 @@ class UserDisp:
 
     def set_user(self):
         """Destroy root frame, set newuser to uname"""
-        self.root.destroy()
+        for frame in self.root.winfo_children():
+            frame.destroy()
+        
         global new_collaborator
         new_collaborator = self.uname
 
@@ -94,6 +96,7 @@ class CollabDisp:
 
         self.uname_lbl = tk.Label(self.disp_frame,
                                   text=self.uname)
+        self.uname_lbl.grid(row=0, column=0)
 
         self.rem_collab_btn = tk.Button(self.disp_frame,
                                         text="remove",
@@ -302,20 +305,26 @@ class TaskEdit:
         """Show a list of all users that can be added as collaborators."""
         # clear frame
         self.collab_list = []
-        for child in self.collab_frame.winfo_children():
-            child.destroy()
-
         # Find all users not self or already in collab list
         for user in self.u_list:
-            if user != self.user and user not in self.collaborators:
+            if user["uname"] != self.user and user["uname"] not in self.collaborators:
                 self.collab_list.append(user["uname"])
-                new_udisp = UserDisp(self.collab_frame,
+                new_udisp = UserDisp(self.user_list_frame,
                                      user["uname"])
                 new_udisp.set_user_btn.pack()
+        print(f"userlist frame: {self.user_list_frame.winfo_children()}")
 
         # Set Edit view
+        self.head.pack_forget()
+        self.title_frame.pack_forget()
+        self.date_frame.pack_forget()
+        self.parent_frame.pack_forget()
+        self.sub_frame.pack_forget()
+        self.priority_frame.pack_forget()
+        self.collab_frame.pack_forget()
+        self.user_list_frame.pack_forget()
         self.return_btn.pack()
-        self.user_list_frame.pack()
+        self.user_list_frame.grid(row=0, column=self.grid_to_col + 1)
 
     def sub_edit(self, root: tk.Frame, u_tasks: list[tc.Task]):
         """Create a new Taskedit grid next to this one. Set values to default, but don't show the
@@ -348,6 +357,12 @@ class TaskEdit:
                 ed_frame.destroy()
             self.task_list = []
 
+        #Close any udisp frames still open
+        if self.user_list_frame.winfo_exists():
+            for ud_frame in self.user_list_frame.winfo_children():
+                ud_frame.destroy()
+            self.user_list_frame.pack_forget()
+
         #Bring back main frames
         self.return_btn.pack_forget()
         self.head.pack()
@@ -356,6 +371,7 @@ class TaskEdit:
         self.parent_frame.pack()
         self.sub_frame.pack()
         self.priority_frame.pack()
+        self.collab_frame.pack()
 
         #Write parent, subs and collaborators
         global new_subs
@@ -395,6 +411,7 @@ class TaskEdit:
     def show_collaborators(self):
         """Create list of collaborators and display."""
         # Clear clist frame
+        print(f"clist children: {self.clist_frame.winfo_children()}")
         for frame in self.clist_frame.winfo_children():
             frame.destroy()
 
@@ -402,6 +419,7 @@ class TaskEdit:
         for collaborator in self.collaborators:
             new_cdisp = CollabDisp(self.clist_frame, self.collaborators, collaborator)
             new_cdisp.disp_frame.pack()
+        print(f"clist children after updating: {self.clist_frame.winfo_children()}") 
 
     def show_p_list(self, u_tasks: list[tc.Task], root: tk.Frame):
         """Create a list of all incomplete tasks in editdisps.

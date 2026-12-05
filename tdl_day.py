@@ -7,6 +7,7 @@ import task_class as tc
 from task_editor import *
 from task_progress import *
 import zmq
+from pprint import pprint #debug
 
 edit_task: tc.Task = None
 class TaskDisp:
@@ -70,6 +71,100 @@ class EtaskDisp:
         edit_task = self.disp_task
         root.pack_forget()
 
+class InviteDisp:
+    """Contains:
+    - task name and source
+    - accept btn
+    - reject btn"""
+
+    def __init__(self,
+                 root: tk.Frame,
+                 source_user: str,
+                 dest_user: str,
+                 task_name: str,
+                 task_id: int,
+                 task_data: dict):
+
+        self.disp_frame = tk.Frame(root)
+        self.source_user = source_user
+        self.dest_user = dest_user
+        self.task_name = task_name
+        self.task_id = task_id
+
+        self.task_lbl = tk.Label(self.disp_frame,
+                            text=f"{task_name} from {source_user}")
+        self.task_lbl.grid(row=0, column=0)
+
+        self.accept_btn = tk.Button(self.disp_frame,
+                                    text="Accept",
+                                    command=lambda: self.accept(task_data))
+        self.accept_btn.grid(row=0, column=1)
+
+        self.reject_btn = tk.Button(self.disp_frame,
+                                    text="Reject",
+                                    command=lambda: self.reject(task_data))
+        self.reject_btn.grid(row=0, column=2)
+
+    def accept(self, task_data: dict):
+        """Add invitation to task list"""
+        # Get task from source user
+        source_tasks = []
+        for user in task_data["users"]:
+            if user["uname"] == self.source_user:
+                source_tasks = user["tasks"]
+        source_tasks = tc.taskify(source_tasks)
+        new_task = tc.get_task_by_id(source_tasks, self.task_id)
+
+        # Set source task data in new task
+        new_task.source_user = self.source_user
+        new_task.source_id = new_task.t_id
+
+        # Add to current user task list
+        dest_user = {}
+        for user in task_data["users"]:
+            if user["uname"] == self.dest_user:
+                dest_user = user
+
+        dest_user["task_count"] += 1
+        new_task.t_id = dest_user["task_count"]
+        out_dict = tc.dictify([new_task])[0]
+        dest_user["tasks"].append(out_dict)
+
+        # remove invitation
+        invitations: list[dict] = dest_user["invitations"]
+        for invite in invitations:
+            if invite["source_id"] == self.task_id:
+                invitations.remove(invite)
+        
+
+        # Destroy frame
+        self.disp_frame.destroy()
+
+    def reject(self, task_data: dict):
+        """Remove from invitations and source's collaborators list"""
+        dest_user = {}
+        for user in task_data["users"]:
+            if user["uname"] == self.dest_user:
+                dest_user = user
+
+        # Remove dest invitation
+        invitations: list[dict] = dest_user["invitations"]
+        for invite in invitations:
+            if invite["source_id"] == self.task_id:
+                invitations.remove(invite)
+
+        # Remove from source collaborators
+        source_user = {}
+        for user in task_data["users"]:
+            if user["uname"] == self.source_user:
+                source_user = user
+        source_tasks = tc.taskify(source_user["tasks"])
+        source_task = tc.get_task_by_id(source_tasks, self.task_id)
+
+        source_task.collaborators.remove(self.dest_user)
+
+        # Destroy frame
+        self.disp_frame.destroy()
 
 class Daylist:
     """Daylist contains info regarding:
@@ -151,6 +246,8 @@ class Daylist:
                 self.new_user = False
                 self.u_dict = check_user
                 self.d_tasks = check_user["tasks"]
+                print("dtasks on init:")
+                pprint(self.d_tasks) #debug
                 self.tasks = tc.taskify(self.d_tasks)
         if self.new_user:
             self.u_dict = {
@@ -188,6 +285,16 @@ class Daylist:
         else:
             self.date_lbl.configure(text=self.date_str_response["error_msg"])
         self.date_lbl.pack()
+
+        self.invites_btn = tk.Button(self.header,
+                                     text="New invitations!",
+                                     command=self.show_invites)
+
+        if "invitations" in self.u_dict:
+            if len(self.u_dict["invitations"]) > 0:
+                self.invites_btn.pack()
+        else:
+            self.u_dict["invitations"] = []
 
         self.prog_togg = tk.Button(self.header,
                                    text="Show Progress",
@@ -268,6 +375,91 @@ class Daylist:
                                      command=self.update)
         self.refresh_btn.pack()
 
+        # Invites Display
+        self.inv_disp_frame = tk.Frame(self.disp_frame)
+
+        self.inv_lbl = tk.Label(self.inv_disp_frame,
+                                text="You've been invited to collaborate on these tasks:")
+        self.inv_lbl.pack()
+
+        self.inv_list_frame = tk.Frame(self.inv_disp_frame)
+        self.inv_list_frame.pack()
+
+    def show_invites(self):
+        """Show list of tasks in invitations list"""
+        #Hide main frames
+        for frame in self.header.winfo_children():
+            frame.pack_forget()
+        self.od_frame.pack_forget()
+        self.td_frame.pack_forget()
+        self.edit_btn.pack_forget()
+        self.refresh_btn.pack_forget()
+
+        # Clear invites frame
+        for inv in self.inv_list_frame.winfo_children():
+            inv.destroy()
+
+        self.inv_disp_frame.pack()
+        self.invites_btn.pack()
+
+        # Fill invites frame
+        for invite in self.u_dict["invitations"]:
+            #Get task name
+            source_user = {}
+            for user in self.task_data["users"]:
+                if user["uname"] == invite["source_user"]:
+                    source_user = user
+
+            task_name:str = None
+            for task in source_user["tasks"]:
+                if task["id"] == invite["source_id"]:
+                    task_name = task["title"]
+
+            new_inv_disp = InviteDisp(self.inv_list_frame,
+                                      invite["source_user"],
+                                      self.user_check,
+                                      task_name,
+                                      invite["source_id"],
+                                      self.task_data
+                                      )
+            new_inv_disp.disp_frame.pack()
+
+        # Configure invites btn
+        self.invites_btn.configure(text="Confirm",
+                                   command=self.close_invites)
+
+    def close_invites(self):
+        """Reopen main display, update with new tasks"""
+        # Close invite display
+        self.inv_disp_frame.pack_forget()
+
+        # Update task data
+        for check_user in self.task_data["users"]:
+            if check_user["uname"] == self.user_check:
+                print("checkuser:")
+                pprint(check_user)
+                self.u_dict = check_user
+                self.d_tasks = check_user["tasks"]
+                print("dtasks:")
+                pprint(self.d_tasks)
+                self.tasks = tc.taskify(self.d_tasks)
+
+        # Configure invites btn
+        self.invites_btn.configure(text="New Invites!",
+                                   command=self.show_invites)
+
+        # Display 
+        self.quit_btn.pack_forget()
+        for frame in self.header.winfo_children():
+            frame.pack()
+        self.invites_btn.pack_forget()
+        self.inv_disp_frame.pack_forget()
+        if len(self.u_dict["invitations"]) == 0:
+            self.invites_btn.pack_forget()
+        self.update()
+        self.quit_btn.pack()
+
+
     def toggle_prog_disp(self):
         """Toggle Progress Display between visible and hidden."""
         self.show_prog = not self.show_prog
@@ -305,7 +497,7 @@ class Daylist:
             self.t_editor = TaskEdit(self.te_frame,
                                      0,
                                      self.tasks,
-                                     self.task_data,
+                                     self.task_data["users"],
                                      self.user_check,
                                      edit_task.collaborators)
 
@@ -440,6 +632,7 @@ class Daylist:
                                     ptask_edit.t_parent
                                     )
 
+                new_task.collaborators = ptask_edit.collaborators
                 #Destroy editor frame if all sub editors are also hidden
                 all_subs_valid = True
                 for sub_te in ptask_edit.sub_editors:
@@ -457,31 +650,46 @@ class Daylist:
                     if check_task.t_id == new_task.t_id:
                         self.tasks[self.tasks.index(check_task)] = new_task
                         is_in_tasks = True
+                        print(f"Updated existing task {check_task.title}")
                 if not is_in_tasks:
                     self.tasks.append(new_task)
-                    print("added newly created task")
+                    self.d_tasks = tc.dictify(self.tasks)
+                    self.u_dict["tasks"] = self.d_tasks
+                    for user in self.task_data["users"]:
+                        if user["uname"] == self.user_check:
+                            user = self.u_dict
 
                 # Send collab invites
-                self.d_tasks = tc.dictify(self.tasks)
                 for collaborator in new_task.collaborators:
                     d_collab = None
-                    for d_user in self.d_tasks:
+                    for d_user in self.task_data["users"]:
                         if d_user["uname"] == collaborator:
                             d_collab = d_user
 
                     ic_req = {
-                        "user_list": self.task_data,
-                        "in_task": d_collab,
+                        "user_list": self.task_data["users"],
+                        "in_task": tc.dictify([new_task])[0],
                         "source_user": self.user_check,
                         "dest_user": d_collab["uname"]
                     }
                     self.ic_socket.send_json(ic_req)
                     ic_res = self.ic_socket.recv_json()
+                    print("ic response received") #debug
+                    if not ic_res["success"]:
+                        print(ic_res["error_msg"])
 
-                    self.d_tasks = ic_res["out_list"]
+                    self.task_data["users"] = ic_res["out_list"]
+                    for user in self.task_data["users"]:
+                        if user["uname"] == self.user_check:
+                            self.u_dict = user
+
+                    self.d_tasks = self.u_dict["tasks"]
                     self.tasks = tc.taskify(self.d_tasks)
                     if not ic_res["success"]:
                         print(ic_res["error_msg"])
+                print("tasks:") #debug
+                for task in self.tasks:
+                    print(task.title)
 
                 for sub_id in new_task.t_subs:
                     tc.get_task_by_id(self.tasks, sub_id).t_parent = new_task.t_id
@@ -680,6 +888,9 @@ class Daylist:
         self.d_tasks = tc.dictify(self.tasks)
         self.prog_disp.u_tasks = self.d_tasks
         self.prog_disp.refresh()
+
+        self.od_frame.pack()
+        self.td_frame.pack()
 
     def end_prgm(self):
         """Save changes to tasklist to json file, close all frames and windows."""

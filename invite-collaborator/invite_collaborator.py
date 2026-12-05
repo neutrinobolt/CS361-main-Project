@@ -24,6 +24,7 @@ failed output format: {
 """
 
 import zmq
+from pprint import pprint #debug
 
 # Setup socket on port 5959
 context = zmq.Context()
@@ -43,6 +44,7 @@ while stay_alive:
     }
 
     ic_req = ic_socket.recv_json()
+    print("Collaborator invite request received.")
     # Check if ending service
     if "end" in ic_req:
         stay_alive = False
@@ -109,19 +111,35 @@ while stay_alive:
         else:
 
         # Add invitation to destination
-            inv_list: list[dict] = dest_user["invitations"]
-            inv_list.append({
-                "source_user": ic_req["source_user"],
-                "source_id": ic_req["in_task"]["id"]
-            })
+            if "invitations" in dest_user:
+                inv_list: list[dict] = dest_user["invitations"]
+                print("appending to invitations") #debug
+                already_invited = False
+                for invite in dest_user["invitations"]:
+                    if invite["source_user"] == ic_req["source_user"] and invite["source_id"] == ic_req["in_task"]["id"]:
+                        already_invited = True
+                if not already_invited:
+                    inv_list.append({
+                        "source_user": ic_req["source_user"],
+                        "source_id": ic_req["in_task"]["id"]
+                    })
+            else:
+                print("Creating new inv list")
+                inv_list = [{
+                    "source_user": ic_req["source_user"],
+                    "source_id": ic_req["in_task"]["id"]
+                }]
             dest_user["invitations"] = inv_list
 
             for user in ic_req["user_list"]:
                 if user["uname"] == dest_user["uname"]:
                     user = dest_user
+                    print("User:")
+                    pprint(user) #debug
 
+            
             ic_res["success"] = True
-            ic_res["out_list"] = [ic_req["user_list"]]
+            ic_res["out_list"] = ic_req["user_list"]
             ic_res["status_code"] = 200
 
     # Send response

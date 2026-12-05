@@ -348,17 +348,21 @@ class WeekList:
             self.weeklist_frame.pack()
             self.foot.pack()
 
-            #Clear Picker Frame 
+            #Clear Picker Frame
             for frame in self.picker_frame.winfo_children():
                 if frame is not self.picker_title:
-                    frame.destroy
+                    frame.destroy()
 
             self.edit_task_btn.configure(text="Edit a task",
                                          command=self.show_etasks)
         else:
-            print(f"edittask parent: {tb.edit_task.t_parent}") #debug
 
-            self.t_editor = te.TaskEdit(self.te_frame, 0, self.tasks)
+            self.t_editor = te.TaskEdit(self.te_frame,
+                                        0,
+                                        self.tasks,
+                                        self.task_data["users"],
+                                        self.user_check,
+                                        tb.edit_task.collaborators)
 
             # Set editor data to match edittask
             self.t_editor.title_var.set(tb.edit_task.title)
@@ -397,7 +401,12 @@ class WeekList:
         """Open Editor display with a new task"""
 
         # Set teditor data
-        self.t_editor = te.TaskEdit(self.te_frame, 0, self.tasks)
+        self.t_editor = te.TaskEdit(self.te_frame,
+                                    0,
+                                    self.tasks,
+                                    self.task_data["users"],
+                                    self.user_check,
+                                    [])
 
         self.t_editor.title_var.set("")
         self.t_editor.month_var.set(self.today.month)

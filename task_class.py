@@ -30,6 +30,9 @@ class Task:
         self.completed = completed
         self.collaborators = collaborators
 
+        self.source_user: str = None
+        self.source_id: int = None
+
 def get_overdue(task_list: list[Task],
                 today: dt) ->list[Task]:
     """Return a list of all tasks in input task list
@@ -71,6 +74,10 @@ def taskify(in_list: list[dict])->list[Task]:
                         in_task["priority"],
                         in_task["completed"],
                         in_task["parent"])
+        out_task.collaborators = in_task["collaborators"]
+        if "source_user" and "source_id" in in_task:
+            out_task.source_user = in_task["source_user"]
+            out_task.source_id = in_task["source_id"]
         out_list.append(out_task)
     return out_list
 
@@ -87,7 +94,10 @@ def dictify(in_list: list[Task])->list[dict]:
             "parent": task.t_parent,
             "subtasks": task.t_subs,
             "priority": task.priority,
-            "completed": task.completed
+            "completed": task.completed,
+            "collaborators": task.collaborators,
+            "source_user": task.source_user,
+            "source_id": task.source_id
         }
         out_list.append(new_dict)
     return out_list
